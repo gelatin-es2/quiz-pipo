@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "pixelId": "REPLACE_WITH_META_PIXEL_ID",
+    "gtmId": "GTM-XXXXXXX",
+    "redirectUrl": "https://vsl-pipo.vercel.app/",
+    "quizTitle": "Neuro Quiz"
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Você sente dificuldade para dormir?",
+      "options": [
+        { "label": "Sim, quase toda noite", "value": "sim" },
+        { "label": "Às vezes", "value": "as_vezes" },
+        { "label": "Não, durmo bem", "value": "nao" }
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "Quantas horas você dorme por noite, em média?",
+      "options": [
+        { "label": "Menos de 5 horas", "value": "menos_5" },
+        { "label": "Entre 5 e 6 horas", "value": "cinco_seis" },
+        { "label": "7 horas ou mais", "value": "sete_mais" }
+      ]
+    },
+    {
+      "id": "q3",
+      "question": "Você acorda se sentindo cansado?",
+      "options": [
+        { "label": "Sim, sempre", "value": "sim" },
+        { "label": "Às vezes", "value": "as_vezes" },
+        { "label": "Não, acordo disposto", "value": "nao" }
+      ]
+    },
+    {
+      "id": "q4",
+      "question": "Isso afeta sua produtividade no dia a dia?",
+      "options": [
+        { "label": "Sim, muito", "value": "sim_muito" },
+        { "label": "Um pouco", "value": "um_pouco" },
+        { "label": "Não afeta", "value": "nao" }
+      ]
+    }
+  ],
+  "completion": {
+    "heading": "Encontramos uma solução para você!",
+    "subheading": "Com base nas suas respostas, temos algo especial para te mostrar.",
+    "ctaLabel": "Ver o vídeo agora",
+    "ctaNote": "Assista até o final — é importante"
+  }
+}

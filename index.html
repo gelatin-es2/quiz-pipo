@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Quiz</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+
+  <!-- ============================================================
+       CONFIGURAÇÃO — edite aqui ou em quiz-config.json
+       ============================================================ -->
+  <script>
+    window.QUIZ_CONFIG = null; // loaded below from inline JSON
+  </script>
+
+  <!-- Inline config (generated from quiz-config.json at deploy time,
+       or edited directly here for simplicity).
+       Using a separate JSON file fetched at load is also supported —
+       see the fetch fallback at the bottom of this file. -->
+  <script id="quiz-config-inline" type="application/json">
+{
+  "meta": {
+    "pixelId": "REPLACE_WITH_META_PIXEL_ID",
+    "gtmId": "GTM-XXXXXXX",
+    "redirectUrl": "https://vsl-pipo.vercel.app/",
+    "quizTitle": "Quiz"
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Você sente dificuldade para dormir?",
+      "options": [
+        { "label": "Sim, quase toda noite", "value": "sim" },
+        { "label": "Às vezes", "value": "as_vezes" },
+        { "label": "Não, durmo bem", "value": "nao" }
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "Quantas horas você dorme por noite, em média?",
+      "options": [
+        { "label": "Menos de 5 horas", "value": "menos_5" },
+        { "label": "Entre 5 e 6 horas", "value": "cinco_seis" },
+        { "label": "7 horas ou mais", "value": "sete_mais" }
+      ]
+    },
+    {
+      "id": "q3",
+      "question": "Você acorda se sentindo cansado?",
+      "options": [
+        { "label": "Sim, sempre", "value": "sim" },
+        { "label": "Às vezes", "value": "as_vezes" },
+        { "label": "Não, acordo disposto", "value": "nao" }
+      ]
+    },
+    {
+      "id": "q4",
+      "question": "Isso afeta sua produtividade no dia a dia?",
+      "options": [
+        { "label": "Sim, muito", "value": "sim_muito" },
+        { "label": "Um pouco", "value": "um_pouco" },
+        { "label": "Não afeta", "value": "nao" }
+      ]
+    }
+  ],
+  "completion": {
+    "heading": "Encontramos uma solução para você!",
+    "subheading": "Com base nas suas respostas, temos algo especial para te mostrar.",
+    "ctaLabel": "Ver o vídeo agora",
+    "ctaNote": "Assista até o final — é importante"
+  }
+}
+  </script>
+
+  <style>
+    /* ============================================================
+       RESET + BASE
+       ============================================================ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                   Helvetica, Arial, sans-serif;
+      background: #0f0f13;
+      color: #f0f0f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 0 16px 40px;
+    }
+
+    /* ============================================================
+       PROGRESS BAR
+       ============================================================ */
+    #progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: #222;
+      z-index: 100;
+    }
+
+    #progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #a855f7, #ec4899);
+      width: 0%;
+      transition: width 0.35s ease;
+      border-radius: 0 3px 3px 0;
+    }
+
+    /* ============================================================
+       LAYOUT CARD
+       ============================================================ */
+    #quiz-shell {
+      width: 100%;
+      max-width: 560px;
+      margin-top: 48px;
+    }
+
+    #step-label {
+      font-size: 13px;
+      color: #888;
+      text-align: center;
+      margin-bottom: 28px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    /* ============================================================
+       QUESTION CARD — fade transition
+       ============================================================ */
+    .question-card {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .question-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .question-card.exit {
+      opacity: 0;
+      transform: translateY(-12px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    #question-text {
+      font-size: clamp(18px, 4vw, 24px);
+      font-weight: 700;
+      line-height: 1.35;
+      text-align: center;
+      margin-bottom: 32px;
+      color: #fff;
+    }
+
+    /* ============================================================
+       OPTION BUTTONS
+       ============================================================ */
+    #options-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .option-btn {
+      display: block;
+      width: 100%;
+      min-height: 56px;
+      padding: 16px 20px;
+      background: #1c1c24;
+      border: 2px solid #2e2e3e;
+      border-radius: 12px;
+      color: #f0f0f0;
+      font-size: 16px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+      line-height: 1.3;
+    }
+
+    .option-btn:hover,
+    .option-btn:focus-visible {
+      background: #252535;
+      border-color: #a855f7;
+      outline: none;
+    }
+
+    .option-btn:active {
+      transform: scale(0.985);
+    }
+
+    .option-btn.selected {
+      background: #2a1a40;
+      border-color: #a855f7;
+    }
+
+    /* ============================================================
+       BACK BUTTON
+       ============================================================ */
+    #back-btn {
+      display: block;
+      margin: 24px auto 0;
+      background: none;
+      border: none;
+      color: #666;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 6px;
+      transition: color 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #back-btn:hover {
+      color: #aaa;
+    }
+
+    #back-btn.hidden {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       COMPLETION SCREEN
+       ============================================================ */
+    #completion-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding-top: 16px;
+    }
+
+    #completion-screen.visible {
+      display: flex;
+    }
+
+    .completion-icon {
+      font-size: 56px;
+      margin-bottom: 24px;
+      animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    @keyframes pop-in {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    #completion-heading {
+      font-size: clamp(20px, 5vw, 28px);
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 12px;
+      line-height: 1.25;
+    }
+
+    #completion-subheading {
+      font-size: 15px;
+      color: #aaa;
+      margin-bottom: 36px;
+      line-height: 1.55;
+      max-width: 420px;
+    }
+
+    #cta-btn {
+      display: inline-block;
+      background: linear-gradient(135deg, #a855f7, #ec4899);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 18px 40px;
+      border-radius: 14px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      min-width: 260px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(168, 85, 247, 0.4);
+      animation: pulse-cta 2s infinite;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s;
+    }
+
+    #cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    @keyframes pulse-cta {
+      0%   { box-shadow: 0 8px 32px rgba(168, 85, 247, 0.4); }
+      50%  { box-shadow: 0 8px 48px rgba(168, 85, 247, 0.7); }
+      100% { box-shadow: 0 8px 32px rgba(168, 85, 247, 0.4); }
+    }
+
+    #cta-note {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    /* ============================================================
+       RESTART BUTTON (subtle)
+       ============================================================ */
+    #restart-btn {
+      display: none;
+      margin-top: 40px;
+      background: none;
+      border: 1px solid #333;
+      color: #555;
+      font-size: 12px;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    #restart-btn:hover {
+      color: #999;
+      border-color: #555;
+    }
+
+    /* ============================================================
+       RESPONSIVE TWEAKS
+       ============================================================ */
+    @media (max-width: 380px) {
+      .option-btn {
+        font-size: 15px;
+        padding: 14px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Progress bar (fixed top) -->
+  <div id="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div id="progress-fill"></div>
+  </div>
+
+  <div id="quiz-shell">
+    <div id="step-label" aria-live="polite"></div>
+
+    <!-- Question area -->
+    <div id="question-area">
+      <div id="question-card" class="question-card">
+        <p id="question-text"></p>
+        <ul id="options-list" role="list"></ul>
+      </div>
+      <button id="back-btn" type="button" class="hidden">&#8592; Voltar</button>
+    </div>
+
+    <!-- Completion screen -->
+    <div id="completion-screen" role="main">
+      <div class="completion-icon" aria-hidden="true">&#10024;</div>
+      <h1 id="completion-heading"></h1>
+      <p id="completion-subheading"></p>
+      <a id="cta-btn" href="#" role="button">Ver o vídeo agora</a>
+      <p id="cta-note"></p>
+      <button id="restart-btn" type="button">Refazer o quiz</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       ENGINE
+       ============================================================ -->
+  <script>
+  (function () {
+    'use strict';
+
+    /* ----------------------------------------------------------
+       1. LOAD CONFIG
+          Priority: inline <script type="application/json"> block.
+          Fallback: fetch quiz-config.json (tolerates missing file).
+    ---------------------------------------------------------- */
+    var STORAGE_KEY = 'quiz-pipo-state';
+    var config = null;
+
+    function initWithConfig(cfg) {
+      config = cfg;
+      captureUtms();
+      loadOrStartQuiz();
+    }
+
+    var inlineEl = document.getElementById('quiz-config-inline');
+    if (inlineEl) {
+      try {
+        initWithConfig(JSON.parse(inlineEl.textContent));
+      } catch (e) {
+        console.error('[quiz] Failed to parse inline config:', e);
+        fetchConfig();
+      }
+    } else {
+      fetchConfig();
+    }
+
+    function fetchConfig() {
+      fetch('quiz-config.json')
+        .then(function (r) { return r.json(); })
+        .then(initWithConfig)
+        .catch(function (e) {
+          console.error('[quiz] Could not load quiz-config.json:', e);
+        });
+    }
+
+    /* ----------------------------------------------------------
+       2. UTM CAPTURE + PERSISTENCE
+    ---------------------------------------------------------- */
+    var capturedUtms = '';
+
+    function captureUtms() {
+      var search = window.location.search;
+      var params = new URLSearchParams(search);
+      var utmKeys = ['utm_source', 'utm_medium', 'utm_campaign',
+                     'utm_content', 'utm_term', 'xcod', 'src'];
+      var parts = [];
+      utmKeys.forEach(function (k) {
+        var v = params.get(k);
+        if (v) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
+      });
+
+      // Persist UTMs so they survive page reloads
+      if (parts.length > 0) {
+        capturedUtms = parts.join('&');
+        try { localStorage.setItem(STORAGE_KEY + ':utms', capturedUtms); } catch (_) {}
+      } else {
+        try { capturedUtms = localStorage.getItem(STORAGE_KEY + ':utms') || ''; } catch (_) {}
+      }
+    }
+
+    function buildRedirectUrl(base) {
+      if (!capturedUtms) return base;
+      var sep = base.indexOf('?') === -1 ? '?' : '&';
+      return base + sep + capturedUtms;
+    }
+
+    /* ----------------------------------------------------------
+       3. STATE MANAGEMENT (localStorage)
+    ---------------------------------------------------------- */
+    function loadState() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return null;
+    }
+
+    function saveState(state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function clearState() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    }
+
+    /* ----------------------------------------------------------
+       4. META PIXEL — async, never blocks UI
+    ---------------------------------------------------------- */
+    var pixelReady = false;
+
+    function loadPixel(pixelId) {
+      if (!pixelId || pixelId === 'REPLACE_WITH_META_PIXEL_ID') return;
+      try {
+        /* fbq bootstrap (condensed official snippet) */
+        !function(f,b,e,v,n,t,s){
+          if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+          n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+          if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+          n.queue=[];t=b.createElement(e);t.async=!0;
+          t.src=v;s=b.getElementsByTagName(e)[0];
+          s.parentNode.insertBefore(t,s)
+        }(window,document,'script',
+          'https://connect.facebook.net/en_US/fbevents.js');
+
+        fbq('init', pixelId);
+        fbq('track', 'PageView');
+        pixelReady = true;
+      } catch (e) {
+        console.warn('[quiz] Pixel load failed (adblock?)', e);
+      }
+    }
+
+    function firePixelEvent(eventName, eventId, params) {
+      if (!pixelReady) return;
+      try {
+        var opts = { eventID: eventId };
+        fbq('track', eventName, params || {}, opts);
+      } catch (e) {
+        /* silent — never interrupt quiz flow */
+      }
+    }
+
+    /* ----------------------------------------------------------
+       5. GTM — async, never blocks UI
+    ---------------------------------------------------------- */
+    function loadGtm(gtmId) {
+      if (!gtmId || gtmId === 'GTM-XXXXXXX') return;
+      try {
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtm.js?id=' + gtmId;
+        document.head.appendChild(s);
+      } catch (e) {
+        console.warn('[quiz] GTM load failed', e);
+      }
+    }
+
+    /* ----------------------------------------------------------
+       6. IMAGE PRELOAD
+    ---------------------------------------------------------- */
+    function preloadImages(question) {
+      if (!question || !question.options) return;
+      question.options.forEach(function (opt) {
+        if (opt.image) {
+          var img = new Image();
+          img.src = opt.image;
+        }
+      });
+    }
+
+    /* ----------------------------------------------------------
+       7. UNIQUE EVENT ID (for pixel dedup)
+    ---------------------------------------------------------- */
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    /* ----------------------------------------------------------
+       8. QUIZ CONTROLLER
+    ---------------------------------------------------------- */
+    var state = null; // { currentIndex, answers: [] }
+
+    var progressFill = document.getElementById('progress-fill');
+    var progressTrack = document.getElementById('progress-track');
+    var stepLabel = document.getElementById('step-label');
+    var questionCard = document.getElementById('question-card');
+    var questionText = document.getElementById('question-text');
+    var optionsList = document.getElementById('options-list');
+    var backBtn = document.getElementById('back-btn');
+    var questionArea = document.getElementById('question-area');
+    var completionScreen = document.getElementById('completion-screen');
+    var completionHeading = document.getElementById('completion-heading');
+    var completionSubheading = document.getElementById('completion-subheading');
+    var ctaBtn = document.getElementById('cta-btn');
+    var ctaNote = document.getElementById('cta-note');
+    var restartBtn = document.getElementById('restart-btn');
+
+    function updateProgress(index, total) {
+      var pct = total > 0 ? Math.round((index / total) * 100) : 0;
+      progressFill.style.width = pct + '%';
+      progressTrack.setAttribute('aria-valuenow', pct);
+      stepLabel.textContent = 'Pergunta ' + (index + 1) + ' de ' + total;
+    }
+
+    function renderQuestion(index, animate) {
+      var questions = config.questions;
+      var q = questions[index];
+      if (!q) return;
+
+      // Preload images for the NEXT question while user reads this one
+      if (index + 1 < questions.length) {
+        preloadImages(questions[index + 1]);
+      }
+
+      updateProgress(index, questions.length);
+
+      // Back button visibility
+      if (index === 0) {
+        backBtn.classList.add('hidden');
+      } else {
+        backBtn.classList.remove('hidden');
+      }
+
+      if (animate) {
+        // Exit animation → swap content → enter animation
+        questionCard.classList.add('exit');
+        setTimeout(function () {
+          questionCard.classList.remove('exit', 'visible');
+          swapContent(q);
+          // Force reflow
+          void questionCard.offsetWidth;
+          questionCard.classList.add('visible');
+        }, 180);
+      } else {
+        swapContent(q);
+        void questionCard.offsetWidth;
+        questionCard.classList.add('visible');
+      }
+
+      // Fire pixel ViewContent per question (async, try/catch inside)
+      firePixelEvent('ViewContent', uid(), { content_name: q.id });
+    }
+
+    function swapContent(q) {
+      questionText.textContent = q.question;
+      optionsList.innerHTML = '';
+
+      q.options.forEach(function (opt, i) {
+        var li = document.createElement('li');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.textContent = opt.label;
+        btn.setAttribute('data-value', opt.value || opt.label);
+        btn.setAttribute('data-index', i);
+
+        btn.addEventListener('click', function () {
+          handleOptionClick(btn, q, opt);
+        });
+
+        li.appendChild(btn);
+        optionsList.appendChild(li);
+      });
+    }
+
+    function handleOptionClick(btn, q, opt) {
+      // Prevent double-click
+      if (btn.classList.contains('selected')) return;
+      var allBtns = optionsList.querySelectorAll('.option-btn');
+      allBtns.forEach(function (b) { b.disabled = true; });
+      btn.classList.add('selected');
+
+      // Save answer
+      state.answers[state.currentIndex] = {
+        questionId: q.id,
+        value: opt.value || opt.label,
+        label: opt.label
+      };
+      saveState(state);
+
+      // Advance after brief visual feedback (100ms feels snappy)
+      setTimeout(function () {
+        advance();
+      }, 100);
+    }
+
+    function advance() {
+      var questions = config.questions;
+      var nextIndex = state.currentIndex + 1;
+
+      if (nextIndex >= questions.length) {
+        state.currentIndex = nextIndex;
+        saveState(state);
+        showCompletion();
+      } else {
+        state.currentIndex = nextIndex;
+        saveState(state);
+        renderQuestion(nextIndex, true);
+      }
+    }
+
+    function goBack() {
+      if (state.currentIndex === 0) return;
+      state.currentIndex -= 1;
+      // Remove the answer for the question we're going back to
+      state.answers[state.currentIndex] = undefined;
+      saveState(state);
+      renderQuestion(state.currentIndex, false);
+    }
+
+    function showCompletion() {
+      var comp = config.completion;
+
+      questionArea.style.display = 'none';
+      completionHeading.textContent = comp.heading || '';
+      completionSubheading.textContent = comp.subheading || '';
+      ctaBtn.textContent = comp.ctaLabel || 'Ver o vídeo agora';
+      ctaNote.textContent = comp.ctaNote || '';
+      restartBtn.style.display = 'block';
+
+      var redirectUrl = buildRedirectUrl(config.meta.redirectUrl || '/');
+      ctaBtn.href = redirectUrl;
+
+      completionScreen.classList.add('visible');
+      stepLabel.textContent = 'Concluído';
+      progressFill.style.width = '100%';
+      progressTrack.setAttribute('aria-valuenow', 100);
+
+      // Fire Lead pixel event (async, try/catch inside)
+      firePixelEvent('Lead', uid(), {});
+
+      // GTM dataLayer push
+      try {
+        if (window.dataLayer) {
+          window.dataLayer.push({ event: 'quiz_complete' });
+        }
+      } catch (_) {}
+
+      // CTA click handler — fires pixel then redirects
+      ctaBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        try { firePixelEvent('InitiateCheckout', uid(), {}); } catch (_) {}
+        clearState();
+        window.location.href = redirectUrl;
+      });
+    }
+
+    function startFresh() {
+      clearState();
+      state = { currentIndex: 0, answers: [] };
+      saveState(state);
+      renderQuestion(0, false);
+    }
+
+    function loadOrStartQuiz() {
+      // Bootstrap pixels (after config is ready)
+      loadPixel(config.meta.pixelId);
+      loadGtm(config.meta.gtmId);
+
+      var saved = loadState();
+
+      if (saved && typeof saved.currentIndex === 'number') {
+        state = saved;
+        var questions = config.questions;
+
+        if (state.currentIndex >= questions.length) {
+          // Already completed — show completion directly
+          showCompletion();
+          return;
+        }
+
+        renderQuestion(state.currentIndex, false);
+      } else {
+        state = { currentIndex: 0, answers: [] };
+        saveState(state);
+        renderQuestion(0, false);
+      }
+    }
+
+    /* ----------------------------------------------------------
+       9. EVENT LISTENERS
+    ---------------------------------------------------------- */
+    backBtn.addEventListener('click', function () {
+      goBack();
+    });
+
+    restartBtn.addEventListener('click', function () {
+      completionScreen.classList.remove('visible');
+      questionArea.style.display = '';
+      startFresh();
+    });
+
+  })();
+  </script>
+
+</body>
+</html>
